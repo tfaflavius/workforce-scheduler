@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { managerDeptScope, inManagerScope } from '../../common/utils/manager-scope';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, In, DataSource } from 'typeorm';
+import { Repository, In, DataSource, Brackets } from 'typeorm';
 import { WorkSchedule } from './entities/work-schedule.entity';
 import { ScheduleAssignment } from './entities/schedule-assignment.entity';
 import { ShiftType } from './entities/shift-type.entity';
@@ -1435,12 +1435,27 @@ export class SchedulesService {
         .leftJoinAndSelect('assignment.workPosition', 'workPosition')
         .leftJoinAndSelect('assignment.schedule', 'schedule')
         .where('DATE(assignment.shiftDate) = :date', { date: dateStr })
-        .andWhere('schedule.status = :status', { status: 'APPROVED' })
-        .andWhere('workPosition.shortName = :position', { position: positionCode })
+        // Aceleasi programe pe care omul le vede si in "Programul meu" (fara respinse/arhivate)
+        .andWhere('schedule.status NOT IN (:...hidden)', { hidden: ['REJECTED', 'ARCHIVED'] })
+        // Pozitia de lucru (DISP/CTRL); turele fara pozitie se iau dupa departamentul omului
+        .andWhere(
+          new Brackets((qb) =>
+            qb
+              .where('workPosition.shortName = :position', { position: positionCode })
+              .orWhere('(assignment.workPositionId IS NULL AND department.name = :deptName)', {
+                deptName: positionCode === 'DISP' ? 'Dispecerat' : 'Control',
+              }),
+          ),
+        )
         .orderBy('shiftType.startTime', 'ASC')
         .getMany();
 
-      return assignments.map((assignment) => {
+      const working = assignments.filter((a) => {
+        const name = (a.shiftType?.name || '').toLowerCase();
+        const notes = (a.notes || '').toLowerCase();
+        return a.shiftTypeId && !name.includes('liber') && !notes.startsWith('concediu');
+      });
+      return working.map((assignment) => {
         const shiftName = assignment.shiftType?.name || '';
         let shiftCode = '';
         if (shiftName.toLowerCase().includes('zi')) shiftCode = 'Z';
@@ -1467,24 +1482,28 @@ export class SchedulesService {
       fetchColleagues(tomorrowStr),
     ]);
 
-    // Userii simpli (Dispecerat / Control) vad DOAR ziua de azi:
-    // - colegii din aceeasi tura cu ei
-    // - Dispecerat: si cine intra in tura urmatoare (dupa tura lor)
-    // Daca nu lucreaza azi, nu vad nimic.
+    // Userii simpli (Dispecerat / Control) vad doar:
+    // - AZI, daca lucreaza azi: colegii din aceeasi tura (+ la Dispecerat cine intra in
+    //   tura urmatoare)
+    // - MAINE, daca lucreaza maine: colegii din aceeasi tura de maine
+    // Nimic despre alte zile.
     if (role === 'USER') {
-      const mine = today.find((c) => c.isCurrentUser);
-      if (!mine) return { today: [], tomorrow: [], next: [], userPosition: positionCode };
-      const sameShift = today.filter(
-        (c) => c.startTime === mine.startTime && c.endTime === mine.endTime,
-      );
+      const sameShiftAs = (list: any[]) => {
+        const mine = list.find((c) => c.isCurrentUser);
+        if (!mine) return [];
+        return list.filter((c) => c.startTime === mine.startTime && c.endTime === mine.endTime);
+      };
+      const todayShift = sameShiftAs(today);
+      const tomorrowShift = sameShiftAs(tomorrow);
       let next: any[] = [];
-      if (positionCode === 'DISP') {
+      const mine = todayShift.find((c) => c.isCurrentUser);
+      if (mine && positionCode === 'DISP') {
         const later = today.filter((c) => (c.startTime || '') > (mine.startTime || ''));
         const pool = later.length ? later : tomorrow; // dupa tura de noapte urmeaza tura de dimineata
         const firstStart = pool.map((c) => c.startTime || '').sort()[0];
         next = pool.filter((c) => (c.startTime || '') === firstStart && !c.isCurrentUser);
       }
-      return { today: sameShift, tomorrow: [], next, userPosition: positionCode };
+      return { today: todayShift, tomorrow: tomorrowShift, next, userPosition: positionCode };
     }
 
     return { today, tomorrow, userPosition: positionCode };
