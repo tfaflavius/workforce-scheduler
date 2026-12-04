@@ -60,6 +60,46 @@ interface IncasariCheltuieliReportsTabProps {
 
 const MONTH_LABELS = ['Ian', 'Feb', 'Mar', 'Apr', 'Mai', 'Iun', 'Iul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
+/** Card de statistica (definit in afara componentei ca sa nu se recreeze la fiecare randare). */
+const StatCard: React.FC<{
+  title: string;
+  value: number | string;
+  icon: React.ReactNode;
+  color: string;
+}> = ({ title, value, icon, color }) => (
+  <Card
+    sx={{
+      borderRadius: 2,
+      bgcolor: alpha(color, 0.08),
+      border: `1px solid ${alpha(color, 0.2)}`,
+    }}
+  >
+    <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
+      <Stack direction="row" alignItems="center" spacing={1.5}>
+        <Box
+          sx={{
+            p: 1,
+            borderRadius: 1.5,
+            bgcolor: alpha(color, 0.15),
+            color: color,
+            display: 'flex',
+          }}
+        >
+          {icon}
+        </Box>
+        <Box>
+          <Typography variant="h5" fontWeight={700} color={color} sx={{ fontSize: { xs: '0.85rem', sm: '1.5rem' } }}>
+            {value}
+          </Typography>
+          <Typography variant="caption" color="text.secondary">
+            {title}
+          </Typography>
+        </Box>
+      </Stack>
+    </CardContent>
+  </Card>
+);
+
 const formatCurrency = (value: number): string => {
   return value.toLocaleString('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' lei';
 };
@@ -236,44 +276,6 @@ const IncasariCheltuieliReportsTab: React.FC<IncasariCheltuieliReportsTabProps> 
   };
 
   // Stat Card Component
-  const StatCard: React.FC<{
-    title: string;
-    value: number | string;
-    icon: React.ReactNode;
-    color: string;
-  }> = ({ title, value, icon, color }) => (
-    <Card
-      sx={{
-        borderRadius: 2,
-        bgcolor: alpha(color, 0.08),
-        border: `1px solid ${alpha(color, 0.2)}`,
-      }}
-    >
-      <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
-        <Stack direction="row" alignItems="center" spacing={1.5}>
-          <Box
-            sx={{
-              p: 1,
-              borderRadius: 1.5,
-              bgcolor: alpha(color, 0.15),
-              color: color,
-              display: 'flex',
-            }}
-          >
-            {icon}
-          </Box>
-          <Box>
-            <Typography variant="h5" fontWeight={700} color={color} sx={{ fontSize: { xs: '0.85rem', sm: '1.5rem' } }}>
-              {value}
-            </Typography>
-            <Typography variant="caption" color="text.secondary">
-              {title}
-            </Typography>
-          </Box>
-        </Stack>
-      </CardContent>
-    </Card>
-  );
 
   // Filters Panel
   const FiltersPanel = (

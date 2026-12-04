@@ -76,6 +76,46 @@ const ZONE_LABELS: Record<ControlSesizareZone, string> = {
   ALB: 'Zona Alb',
 };
 
+/** Card de statistica (definit in afara componentei ca sa nu se recreeze la fiecare randare). */
+const StatCard: React.FC<{
+  title: string;
+  value: number;
+  icon: React.ReactNode;
+  color: string;
+}> = ({ title, value, icon, color }) => (
+  <Card
+    sx={{
+      borderRadius: 2,
+      bgcolor: alpha(color, 0.08),
+      border: `1px solid ${alpha(color, 0.2)}`,
+    }}
+  >
+    <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
+      <Stack direction="row" alignItems="center" spacing={1.5}>
+        <Box
+          sx={{
+            p: 1,
+            borderRadius: 1.5,
+            bgcolor: alpha(color, 0.15),
+            color: color,
+            display: 'flex',
+          }}
+        >
+          {icon}
+        </Box>
+        <Box>
+          <Typography variant="h5" fontWeight={700} color={color}>
+            {value}
+          </Typography>
+          <Typography variant="caption" color="text.secondary">
+            {title}
+          </Typography>
+        </Box>
+      </Stack>
+    </CardContent>
+  </Card>
+);
+
 const ControlSesizariReportsTab: React.FC<ControlSesizariReportsTabProps> = ({
   startDate,
   endDate,
@@ -225,44 +265,6 @@ const ControlSesizariReportsTab: React.FC<ControlSesizariReportsTabProps> = ({
   };
 
   // Stat Card Component
-  const StatCard: React.FC<{
-    title: string;
-    value: number;
-    icon: React.ReactNode;
-    color: string;
-  }> = ({ title, value, icon, color }) => (
-    <Card
-      sx={{
-        borderRadius: 2,
-        bgcolor: alpha(color, 0.08),
-        border: `1px solid ${alpha(color, 0.2)}`,
-      }}
-    >
-      <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
-        <Stack direction="row" alignItems="center" spacing={1.5}>
-          <Box
-            sx={{
-              p: 1,
-              borderRadius: 1.5,
-              bgcolor: alpha(color, 0.15),
-              color: color,
-              display: 'flex',
-            }}
-          >
-            {icon}
-          </Box>
-          <Box>
-            <Typography variant="h5" fontWeight={700} color={color}>
-              {value}
-            </Typography>
-            <Typography variant="caption" color="text.secondary">
-              {title}
-            </Typography>
-          </Box>
-        </Stack>
-      </CardContent>
-    </Card>
-  );
 
   // Filters Panel
   const FiltersPanel = (

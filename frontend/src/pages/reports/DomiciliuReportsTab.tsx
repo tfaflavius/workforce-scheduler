@@ -76,6 +76,46 @@ const REQUEST_TYPE_ICONS: Record<DomiciliuRequestType, React.ReactNode> = {
   REVOCARE_PANOU: <RevokeIcon />,
 };
 
+/** Card de statistica (definit in afara componentei ca sa nu se recreeze la fiecare randare). */
+const StatCard: React.FC<{
+  title: string;
+  value: number;
+  icon: React.ReactNode;
+  color: string;
+}> = ({ title, value, icon, color }) => (
+  <Card
+    sx={{
+      borderRadius: 2,
+      bgcolor: alpha(color, 0.08),
+      border: `1px solid ${alpha(color, 0.2)}`,
+    }}
+  >
+    <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
+      <Stack direction="row" alignItems="center" spacing={1.5}>
+        <Box
+          sx={{
+            p: 1,
+            borderRadius: 1.5,
+            bgcolor: alpha(color, 0.15),
+            color: color,
+            display: 'flex',
+          }}
+        >
+          {icon}
+        </Box>
+        <Box>
+          <Typography variant="h5" fontWeight={700} color={color}>
+            {value}
+          </Typography>
+          <Typography variant="caption" color="text.secondary">
+            {title}
+          </Typography>
+        </Box>
+      </Stack>
+    </CardContent>
+  </Card>
+);
+
 const DomiciliuReportsTab: React.FC<DomiciliuReportsTabProps> = ({
   startDate,
   endDate,
@@ -124,10 +164,13 @@ const DomiciliuReportsTab: React.FC<DomiciliuReportsTabProps> = ({
     };
 
     filteredRequests.forEach(r => {
+      // Un tip necunoscut (ex: adaugat ulterior) nu trebuie sa blocheze raportul
+      const t = byType[r.requestType];
+      if (!t) return;
       if (r.status === 'ACTIVE') {
-        byType[r.requestType].active++;
+        t.active++;
       } else {
-        byType[r.requestType].resolved++;
+        t.resolved++;
       }
     });
 
@@ -238,44 +281,6 @@ const DomiciliuReportsTab: React.FC<DomiciliuReportsTabProps> = ({
   };
 
   // Stat Card Component
-  const StatCard: React.FC<{
-    title: string;
-    value: number;
-    icon: React.ReactNode;
-    color: string;
-  }> = ({ title, value, icon, color }) => (
-    <Card
-      sx={{
-        borderRadius: 2,
-        bgcolor: alpha(color, 0.08),
-        border: `1px solid ${alpha(color, 0.2)}`,
-      }}
-    >
-      <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
-        <Stack direction="row" alignItems="center" spacing={1.5}>
-          <Box
-            sx={{
-              p: 1,
-              borderRadius: 1.5,
-              bgcolor: alpha(color, 0.15),
-              color: color,
-              display: 'flex',
-            }}
-          >
-            {icon}
-          </Box>
-          <Box>
-            <Typography variant="h5" fontWeight={700} color={color}>
-              {value}
-            </Typography>
-            <Typography variant="caption" color="text.secondary">
-              {title}
-            </Typography>
-          </Box>
-        </Stack>
-      </CardContent>
-    </Card>
-  );
 
   // Filters Panel
   const FiltersPanel = (
