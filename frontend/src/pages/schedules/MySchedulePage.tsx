@@ -55,6 +55,18 @@ const getShiftInfoFromNotes = (notes: string | undefined | null) => {
   if (notes.includes('07:00-19:00')) {
     return { name: 'Zi 12h', code: 'Z', color: '#10b981', isNightShift: false, isLeave: false, startTime: '07:00', endTime: '19:00', hours: 12 };
   }
+  if (notes.includes('10:00-22:00')) {
+    return { name: 'Zi 12h', code: 'Z10', color: '#65a30d', isNightShift: false, isLeave: false, startTime: '10:00', endTime: '22:00', hours: 12 };
+  }
+  if (notes.includes('09:00-17:00')) {
+    return { name: 'Zi 8h', code: 'Z4', color: '#0d9488', isNightShift: false, isLeave: false, startTime: '09:00', endTime: '17:00', hours: 8 };
+  }
+  if (notes.includes('08:00-16:00')) {
+    return { name: 'Zi 8h', code: 'Z5', color: '#ea580c', isNightShift: false, isLeave: false, startTime: '08:00', endTime: '16:00', hours: 8 };
+  }
+  if (notes.includes('13:00-21:00')) {
+    return { name: 'Zi 8h', code: 'Z6', color: '#6d28d9', isNightShift: false, isLeave: false, startTime: '13:00', endTime: '21:00', hours: 8 };
+  }
   if (notes.includes('19:00-07:00')) {
     return { name: 'Noapte 12h', code: 'N', color: '#3b82f6', isNightShift: true, isLeave: false, startTime: '19:00', endTime: '07:00', hours: 12 };
   }
@@ -465,9 +477,9 @@ const MySchedulePage = () => {
       <Paper sx={{ p: { xs: 2, sm: 3 } }}>
         {/* Calendar Controls */}
         <Stack
-          direction={{ xs: 'column', sm: 'row' }}
+          direction={{ xs: 'column', md: 'row' }}
           justifyContent="space-between"
-          alignItems={{ xs: 'stretch', sm: 'center' }}
+          alignItems={{ xs: 'stretch', md: 'center' }}
           spacing={2}
           sx={{ mb: { xs: 2, sm: 3 } }}
         >
@@ -505,7 +517,7 @@ const MySchedulePage = () => {
             exclusive
             onChange={(_, value) => value && setViewMode(value)}
             size="small"
-            sx={{ alignSelf: { xs: 'center', sm: 'auto' } }}
+            sx={{ alignSelf: { xs: 'center', md: 'auto' } }}
           >
             <ToggleButton value="week" sx={{ px: { xs: 1.5, sm: 2 }, fontSize: { xs: '0.75rem', sm: '0.875rem' } }}>
               Saptamanal
@@ -590,13 +602,14 @@ const MySchedulePage = () => {
                             size="small"
                             label={isTablet ? shiftInfo.code : shiftInfo.name}
                             sx={{
-                              fontSize: { xs: '0.65rem', sm: '0.7rem' },
+                              fontSize: { xs: '0.6rem', md: '0.7rem' },
                               height: { xs: 20, sm: 22 },
                               bgcolor: shiftInfo.color,
                               color: '#fff',
                               fontWeight: 700,
                               maxWidth: '100%',
-                              '& .MuiChip-label': { px: 0.75 },
+                              // Codurile de 3 caractere (ex: Z10) trebuie sa incapa in celula de pe telefon
+                              '& .MuiChip-label': { px: { xs: 0.35, md: 0.75 } },
                             }}
                           />
                           {!isTablet && shiftInfo.startTime && (

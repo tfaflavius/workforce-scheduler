@@ -304,6 +304,9 @@ const ReportsPage: React.FC = () => {
     if (notes.includes('07:00-19:00')) {
       return { label: 'Z', color: '#4CAF50', type: '12H' as const };
     }
+    if (notes.includes('10:00-22:00')) {
+      return { label: 'Z10', color: '#8BC34A', type: '12H' as const };
+    }
     if (notes.includes('19:00-07:00')) {
       return { label: 'N', color: '#3F51B5', type: '12H' as const };
     }
@@ -423,7 +426,7 @@ const ReportsPage: React.FC = () => {
       if (shiftInfo.type === 'VACATION') {
         stats.vacationDays++;
       } else if (shiftInfo.type === '12H') {
-        if (shiftInfo.label === 'Z') {
+        if (shiftInfo.label === 'Z' || shiftInfo.label === 'Z10') {
           stats.dayShifts++;
           stats.totalHours += 12;
         } else {
@@ -465,6 +468,7 @@ const ReportsPage: React.FC = () => {
   // Mapare culori pentru ture (hex to RGB pentru PDF)
   const shiftColorMap: Record<string, [number, number, number]> = {
     'Z': [76, 175, 80],      // #4CAF50 - verde
+    'Z10': [139, 195, 74],   // #8BC34A - verde deschis
     'N': [63, 81, 181],      // #3F51B5 - albastru
     'Z1': [0, 188, 212],     // #00BCD4 - cyan
     'Z2': [156, 39, 176],    // #9C27B0 - violet
@@ -617,6 +621,7 @@ const ReportsPage: React.FC = () => {
 
     const legendItems = [
       { label: 'Z', text: 'Zi 12h (07-19)', color: shiftColorMap['Z'] },
+      { label: 'Z10', text: 'Zi 12h (10-22)', color: shiftColorMap['Z10'] },
       { label: 'N', text: 'Noapte 12h (19-07)', color: shiftColorMap['N'] },
       { label: 'Z1', text: '8h (06-14)', color: shiftColorMap['Z1'] },
       { label: 'Z2', text: '8h (14-22)', color: shiftColorMap['Z2'] },
@@ -629,11 +634,19 @@ const ReportsPage: React.FC = () => {
     ];
 
     let xPos = 14;
-    const yPos = finalY + 14;
+    let yPos = finalY + 14;
     const boxWidth = 8;
     const boxHeight = 5;
+    const pageWidth = doc.internal.pageSize.getWidth();
 
     legendItems.forEach((item) => {
+      // Trece pe randul urmator daca legenda nu mai incape pe latimea paginii
+      doc.setFontSize(7);
+      const itemWidth = boxWidth + doc.getTextWidth(` = ${item.text}`) + 6;
+      if (xPos > 14 && xPos + itemWidth > pageWidth - 14) {
+        xPos = 14;
+        yPos += 7;
+      }
       doc.setFillColor(item.color[0], item.color[1], item.color[2]);
       doc.rect(xPos, yPos - 3.5, boxWidth, boxHeight, 'F');
       doc.setTextColor(255, 255, 255);
@@ -728,6 +741,7 @@ const ReportsPage: React.FC = () => {
       [],
       ['Legenda ture:'],
       ['Z = Zi 12 ore (07:00-19:00)'],
+      ['Z10 = Zi 12 ore (10:00-22:00)'],
       ['N = Noapte 12 ore (19:00-07:00)'],
       ['Z1 = Zi 8 ore (06:00-14:00)'],
       ['Z2 = Zi 8 ore (14:00-22:00)'],
@@ -1885,6 +1899,7 @@ const ReportsPage: React.FC = () => {
             Legenda:
           </Typography>
           <Chip label="Z - Zi 12h" size="small" sx={{ bgcolor: '#4CAF50', color: 'white', fontSize: '0.7rem', height: 24 }} />
+          <Chip label="Z10 - Zi 12h (10-22)" size="small" sx={{ bgcolor: '#8BC34A', color: 'white', fontSize: '0.7rem', height: 24 }} />
           <Chip label="N - Noapte 12h" size="small" sx={{ bgcolor: '#3F51B5', color: 'white', fontSize: '0.7rem', height: 24 }} />
           <Chip label="Z1 - 06-14" size="small" sx={{ bgcolor: '#00BCD4', color: 'white', fontSize: '0.7rem', height: 24 }} />
           <Chip label="Z2 - 14-22" size="small" sx={{ bgcolor: '#9C27B0', color: 'white', fontSize: '0.7rem', height: 24 }} />

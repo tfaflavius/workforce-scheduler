@@ -166,6 +166,7 @@ const ScheduleMobileCard: React.FC<ScheduleMobileCardProps> = ({
                 {Object.entries(shiftTypes).map(([label, count]) => {
                   const colorMap: Record<string, string> = {
                     'Z': '#4CAF50',
+                    'Z10': '#8BC34A',
                     'N': '#3F51B5',
                     'Z1': '#00BCD4',
                     'Z2': '#9C27B0',

@@ -103,7 +103,11 @@ const getShiftInfoFromNotes = (notes: string | undefined | null) => {
   // Check for leave (can be "Concediu" or "Concediu: Concediu de Odihna" etc.)
   if (notes === 'Concediu' || notes.startsWith('Concediu:') || notes.includes('Concediu')) return { name: 'Concediu', startTime: '', endTime: '' };
   if (notes.includes('07:00-19:00')) return { name: 'Zi 12h', startTime: '07:00', endTime: '19:00' };
+  if (notes.includes('10:00-22:00')) return { name: 'Zi 12h', startTime: '10:00', endTime: '22:00' };
   if (notes.includes('19:00-07:00')) return { name: 'Noapte 12h', startTime: '19:00', endTime: '07:00' };
+  if (notes.includes('09:00-17:00')) return { name: 'Zi 8h', startTime: '09:00', endTime: '17:00' };
+  if (notes.includes('08:00-16:00')) return { name: 'Zi 8h', startTime: '08:00', endTime: '16:00' };
+  if (notes.includes('13:00-21:00')) return { name: 'Zi 8h', startTime: '13:00', endTime: '21:00' };
   if (notes.includes('07:30-15:30')) return { name: 'Zi 8h', startTime: '07:30', endTime: '15:30' };
   if (notes.includes('06:00-14:00')) return { name: 'Zi 8h', startTime: '06:00', endTime: '14:00' };
   if (notes.includes('14:00-22:00')) return { name: 'Zi 8h', startTime: '14:00', endTime: '22:00' };

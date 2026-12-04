@@ -61,6 +61,7 @@ const ScheduleLegend: React.FC<ScheduleLegendProps> = ({
           sx={{ mt: { xs: 1, sm: 0.5 } }}
         >
           <Chip label="Z - Zi 12h (07-19)" size="small" sx={{ bgcolor: '#4CAF50', color: 'white', fontSize: '0.65rem', height: 22 }} />
+          <Chip label="Z10 - Zi 12h (10-22)" size="small" sx={{ bgcolor: '#8BC34A', color: 'white', fontSize: '0.65rem', height: 22 }} />
           <Chip label="N - Noapte 12h (19-07)" size="small" sx={{ bgcolor: '#3F51B5', color: 'white', fontSize: '0.65rem', height: 22 }} />
           <Chip label="Z1 - Zi 8h (06-14)" size="small" sx={{ bgcolor: '#00BCD4', color: 'white', fontSize: '0.65rem', height: 22 }} />
           <Chip label="Z2 - Zi 8h (14-22)" size="small" sx={{ bgcolor: '#9C27B0', color: 'white', fontSize: '0.65rem', height: 22 }} />

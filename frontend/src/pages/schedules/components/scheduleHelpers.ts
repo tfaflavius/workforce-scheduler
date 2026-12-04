@@ -78,6 +78,9 @@ export const getExistingShiftInfo = (notes: string): ShiftInfo => {
   if (notes.includes('07:00-19:00')) {
     return { label: 'Z', color: '#4CAF50', type: '12H' as const };
   }
+  if (notes.includes('10:00-22:00')) {
+    return { label: 'Z10', color: '#8BC34A', type: '12H' as const };
+  }
   if (notes.includes('19:00-07:00')) {
     return { label: 'N', color: '#3F51B5', type: '12H' as const };
   }

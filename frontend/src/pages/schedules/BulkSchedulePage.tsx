@@ -82,6 +82,7 @@ interface ShiftOption {
 // Optiuni pentru tura de 12 ore
 const SHIFT_OPTIONS_12H: ShiftOption[] = [
   { id: 'day_12', label: 'Zi 07-19', shortLabel: 'Z', startTime: '07:00', endTime: '19:00', color: '#4CAF50', isNightShift: false, isVacation: false },
+  { id: 'day10_12', label: 'Zi 10-22', shortLabel: 'Z10', startTime: '10:00', endTime: '22:00', color: '#8BC34A', isNightShift: false, isVacation: false },
   { id: 'night_12', label: 'Noapte 19-07', shortLabel: 'N', startTime: '19:00', endTime: '07:00', color: '#3F51B5', isNightShift: true, isVacation: false },
   { id: 'vacation_12', label: 'Concediu', shortLabel: 'CO', startTime: '', endTime: '', color: '#FF9800', isNightShift: false, isVacation: true },
 ];
@@ -226,6 +227,7 @@ const BulkSchedulePage: React.FC = () => {
   const getShiftTypeId = useCallback((localId: string): string | null => {
     const nameMapping: Record<string, string> = {
       'day_12': 'Zi 07-19',
+      'day10_12': 'Zi 10-22',
       'night_12': 'Noapte 19-07',
       'vacation_12': 'Concediu 12H',
       'day1_8': 'Zi 06-14',
@@ -266,6 +268,7 @@ const BulkSchedulePage: React.FC = () => {
             if (notes.includes('Concediu')) {
               localShiftId = shiftPattern === '8H' ? 'vacation_8' : 'vacation_12';
             } else if (notes.includes('07:00-19:00')) localShiftId = 'day_12';
+            else if (notes.includes('10:00-22:00')) localShiftId = 'day10_12';
             else if (notes.includes('19:00-07:00')) localShiftId = 'night_12';
             else if (notes.includes('06:00-14:00')) localShiftId = 'day1_8';
             else if (notes.includes('14:00-22:00')) localShiftId = 'day2_8';

@@ -1,4 +1,12 @@
-import { IsString, IsOptional, IsUUID, IsArray, ValidateNested, IsEnum } from 'class-validator';
+import {
+  IsString,
+  IsOptional,
+  IsUUID,
+  IsArray,
+  ValidateNested,
+  IsEnum,
+  Matches,
+} from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
@@ -26,7 +34,11 @@ export class ScheduleAssignmentDto {
     example: '770e8400-e29b-41d4-a716-446655440002',
   })
   @IsOptional()
-  @IsUUID()
+  // Format UUID fara verificarea versiunii: pozitia "Program" (PRG) are id-ul fix
+  // 00000000-0000-0000-0000-000000000004, pe care @IsUUID() il respinge
+  @Matches(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, {
+    message: 'workPositionId must be a UUID',
+  })
   workPositionId?: string; // Position: Dispecerat, Control, etc.
 
   @ApiPropertyOptional({

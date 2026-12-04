@@ -9,6 +9,7 @@ INSERT INTO shift_types (id, name, shift_pattern, start_time, end_time, duration
 VALUES
   (gen_random_uuid(), 'Zi 07-19', 'SHIFT_12H', '07:00:00', '19:00:00', 12.00, false, 1, NOW()),
   (gen_random_uuid(), 'Noapte 19-07', 'SHIFT_12H', '19:00:00', '07:00:00', 12.00, true, 2, NOW()),
+  (gen_random_uuid(), 'Zi 10-22', 'SHIFT_12H', '10:00:00', '22:00:00', 12.00, false, 10, NOW()),
   (gen_random_uuid(), 'Concediu 12H', 'SHIFT_12H', '00:00:00', '00:00:00', 0.00, false, 3, NOW())
 ON CONFLICT DO NOTHING;
 
