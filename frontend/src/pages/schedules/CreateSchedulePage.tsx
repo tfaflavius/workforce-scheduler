@@ -46,6 +46,7 @@ import { useAppSelector } from '../../store/hooks';
 import { isAdminOrAbove } from '../../utils/roleHelpers';
 import { useSnackbar } from '../../contexts/SnackbarContext';
 import type { ScheduleAssignmentDto, ScheduleStatus } from '../../types/schedule.types';
+import { generateScheduleMonthOptions } from '../../utils/scheduleMonths';
 
 // Tipuri de ture
 type ShiftPatternType = '12H' | '8H';
@@ -98,23 +99,8 @@ const GROUPED_SHIFT_OPTIONS: { group: string; options: ShiftOption[] }[] = [
   },
 ];
 
-// Genereaza lista de luni pentru anul curent (toate cele 12 luni)
-const generateMonthOptions = () => {
-  const options = [];
-  const year = new Date().getFullYear();
-
-  for (let month = 0; month < 12; month++) {
-    const date = new Date(year, month, 1);
-    const value = `${year}-${String(month + 1).padStart(2, '0')}`;
-    const label = date.toLocaleDateString('ro-RO', {
-      year: 'numeric',
-      month: 'long',
-    });
-    options.push({ value, label });
-  }
-
-  return options;
-};
+// Lunile disponibile: anul curent + cel putin 2 luni in avans (vezi utils/scheduleMonths)
+const generateMonthOptions = generateScheduleMonthOptions;
 
 const CreateSchedulePage: React.FC = () => {
   const navigate = useNavigate();

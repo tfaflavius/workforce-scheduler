@@ -1,3 +1,4 @@
+import { generateScheduleMonthOptions } from '../../../utils/scheduleMonths';
 // Shared types and helper functions for schedule components
 
 export type ShiftFilter = 'ALL' | '12H' | '8H' | 'VACATION' | 'FREE';
@@ -52,22 +53,8 @@ export interface Department {
 }
 
 // Generate list of months for the current year (all 12 months)
-export const generateMonthOptions = (): MonthOption[] => {
-  const options: MonthOption[] = [];
-  const year = new Date().getFullYear();
-
-  for (let month = 0; month < 12; month++) {
-    const date = new Date(year, month, 1);
-    const value = `${year}-${String(month + 1).padStart(2, '0')}`;
-    const label = date.toLocaleDateString('ro-RO', {
-      year: 'numeric',
-      month: 'long',
-    });
-    options.push({ value, label });
-  }
-
-  return options;
-};
+// Lunile disponibile: anul curent + cel putin 2 luni in avans
+export const generateMonthOptions = (): MonthOption[] => generateScheduleMonthOptions();
 
 // Get shift info from assignment notes
 export const getExistingShiftInfo = (notes: string): ShiftInfo => {

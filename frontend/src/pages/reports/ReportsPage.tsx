@@ -96,24 +96,10 @@ import {
   drawCylinderBarChart,
   type RGB,
 } from '../../utils/pdfCharts';
+import { generateScheduleMonthOptions } from '../../utils/scheduleMonths';
 
-// Genereaza lista de luni pentru anul curent (toate cele 12 luni)
-const generateMonthOptions = () => {
-  const options = [];
-  const year = new Date().getFullYear();
-
-  for (let month = 0; month < 12; month++) {
-    const date = new Date(year, month, 1);
-    const value = `${year}-${String(month + 1).padStart(2, '0')}`;
-    const label = date.toLocaleDateString('ro-RO', {
-      year: 'numeric',
-      month: 'long',
-    });
-    options.push({ value, label });
-  }
-
-  return options;
-};
+// Lunile disponibile: anul curent + cel putin 2 luni in avans (vezi utils/scheduleMonths)
+const generateMonthOptions = generateScheduleMonthOptions;
 
 const SWAP_STATUS_LABELS: Record<ShiftSwapStatus, string> = {
   PENDING: 'In asteptare',
