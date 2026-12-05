@@ -47,6 +47,7 @@ import { isAdminOrAbove } from '../../utils/roleHelpers';
 import { useSnackbar } from '../../contexts/SnackbarContext';
 import type { ScheduleAssignmentDto, ScheduleStatus } from '../../types/schedule.types';
 import { generateScheduleMonthOptions } from '../../utils/scheduleMonths';
+import type { WorkSchedule } from '../../types/schedule.types';
 
 // Tipuri de ture
 type ShiftPatternType = '12H' | '8H';
@@ -102,6 +103,9 @@ const GROUPED_SHIFT_OPTIONS: { group: string; options: ShiftOption[] }[] = [
 // Lunile disponibile: anul curent + cel putin 2 luni in avans (vezi utils/scheduleMonths)
 const generateMonthOptions = generateScheduleMonthOptions;
 
+const EMPTY_SCHEDULES: WorkSchedule[] = [];
+const EMPTY_LEAVES: { userId: string; dates: string[]; leaveType: string }[] = [];
+
 const CreateSchedulePage: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -142,10 +146,17 @@ const CreateSchedulePage: React.FC = () => {
 
   // API hooks
   const { data: users = [], isLoading: usersLoading } = useGetUsersQuery({ isActive: true });
-  const { data: existingSchedules = [] } = useGetSchedulesQuery({ monthYear });
+  // currentData (nu data): la schimbarea lunii, `data` pastreaza inca programele lunii VECHI
+  // pana vine raspunsul nou -> s-ar fi incarcat/salvat turele lunii vechi in luna noua.
+  const {
+    currentData: currentSchedules,
+    isFetching: schedulesFetching,
+  } = useGetSchedulesQuery({ monthYear });
+  const existingSchedules = currentSchedules ?? EMPTY_SCHEDULES;
   const { data: dbShiftTypes = [] } = useGetShiftTypesQuery();
   const { data: dbWorkPositions = [] } = useGetWorkPositionsQuery();
-  const { data: approvedLeaves = [] } = useGetApprovedLeavesByMonthQuery(monthYear);
+  const { currentData: currentLeaves, isFetching: leavesFetching } = useGetApprovedLeavesByMonthQuery(monthYear);
+  const approvedLeaves = currentLeaves ?? EMPTY_LEAVES;
 
   const [createSchedule, { isLoading: creating, error }] = useCreateScheduleMutation();
   const [updateSchedule, { isLoading: updating }] = useUpdateScheduleMutation();
@@ -393,8 +404,8 @@ const CreateSchedulePage: React.FC = () => {
   // Referinta pentru a tine minte ce combinatie user+month a fost incarcata
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
 
-  // Verifica daca existingSchedules s-au incarcat (nu mai e loading)
-  const { isLoading: schedulesLoading } = useGetSchedulesQuery({ monthYear });
+  // Datele pentru luna selectata nu sunt inca aici (prima incarcare sau schimbare de luna)
+  const schedulesLoading = schedulesFetching || leavesFetching || !currentSchedules || !currentLeaves;
 
   // Incarca asignarile existente ale utilizatorului selectat cand se editeaza
   useEffect(() => {

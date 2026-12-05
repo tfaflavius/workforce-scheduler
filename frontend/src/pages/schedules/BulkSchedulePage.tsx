@@ -65,6 +65,7 @@ import { useSnackbar } from '../../contexts/SnackbarContext';
 import { isAdminOrAbove } from '../../utils/roleHelpers';
 import type { ScheduleAssignmentDto, ScheduleStatus } from '../../types/schedule.types';
 import { generateScheduleMonthOptions } from '../../utils/scheduleMonths';
+import type { WorkSchedule } from '../../types/schedule.types';
 
 // Tipuri de ture
 type ShiftPatternType = '12H' | '8H';
@@ -102,6 +103,9 @@ const SHIFT_OPTIONS_8H: ShiftOption[] = [
 
 // Lunile disponibile: anul curent + cel putin 2 luni in avans (vezi utils/scheduleMonths)
 const generateMonthOptions = generateScheduleMonthOptions;
+
+const EMPTY_SCHEDULES: WorkSchedule[] = [];
+const EMPTY_LEAVES: { userId: string; dates: string[]; leaveType: string }[] = [];
 
 const BulkSchedulePage: React.FC = () => {
   const navigate = useNavigate();
@@ -148,10 +152,19 @@ const BulkSchedulePage: React.FC = () => {
 
   // API hooks
   const { data: users = [] } = useGetUsersQuery({ isActive: true });
-  const { data: existingSchedules = [], isLoading: schedulesLoading, refetch: refetchSchedules } = useGetSchedulesQuery({ monthYear });
+  // currentData (nu data): la schimbarea lunii, `data` pastreaza inca programele lunii VECHI
+  // pana vine raspunsul nou -> s-ar fi incarcat/salvat turele lunii vechi in luna noua.
+  const {
+    currentData: currentSchedules,
+    isFetching: schedulesFetching,
+    refetch: refetchSchedules,
+  } = useGetSchedulesQuery({ monthYear });
+  const existingSchedules = currentSchedules ?? EMPTY_SCHEDULES;
   const { data: dbShiftTypes = [] } = useGetShiftTypesQuery();
   const { data: dbWorkPositions = [] } = useGetWorkPositionsQuery();
-  const { data: approvedLeaves = [] } = useGetApprovedLeavesByMonthQuery(monthYear);
+  const { currentData: currentLeaves, isFetching: leavesFetching } = useGetApprovedLeavesByMonthQuery(monthYear);
+  const approvedLeaves = currentLeaves ?? EMPTY_LEAVES;
+  const schedulesLoading = schedulesFetching || leavesFetching || !currentSchedules || !currentLeaves;
   const [createSchedule] = useCreateScheduleMutation();
   const [updateSchedule] = useUpdateScheduleMutation();
 

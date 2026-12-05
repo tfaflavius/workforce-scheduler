@@ -113,8 +113,10 @@ const ScheduleFilters: React.FC<ScheduleFiltersProps> = ({
             gridTemplateColumns: {
               xs: '1fr',
               sm: 'repeat(2, 1fr)',
-              md: 'repeat(3, 1fr)',
-              lg: 'repeat(7, 1fr)',
+              md: 'repeat(3, minmax(0, 1fr))',
+              // 7 pe un rand doar cand e loc (desktop lat); pe iPad Pro / laptop mic: 4 pe rand
+              lg: 'repeat(4, minmax(0, 1fr))',
+              xl: 'repeat(7, minmax(0, 1fr))',
             },
             gap: { xs: 0.75, sm: 1.5, md: 2 },
             alignItems: 'center',
