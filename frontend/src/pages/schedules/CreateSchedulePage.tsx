@@ -17,8 +17,6 @@ import {
   Chip,
   IconButton,
   Tooltip,
-  useTheme,
-  useMediaQuery,
   Divider,
   Table,
   TableBody,
@@ -29,13 +27,14 @@ import {
   Avatar,
 } from '@mui/material';
 import {
-  ArrowBack as ArrowBackIcon,
   Save as SaveIcon,
   Clear as ClearIcon,
   Group as GroupIcon,
   Send as SendIcon,
   WarningAmber as WarningAmberIcon,
+  EventNote as EventNoteHeaderIcon,
 } from '@mui/icons-material';
+import { GradientHeader } from '../../components/common/GradientHeader';
 import FriendlyDialog from '../../components/common/FriendlyDialog';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useCreateScheduleMutation, useUpdateScheduleMutation, useGetSchedulesQuery, useGetShiftTypesQuery, useGetWorkPositionsQuery } from '../../store/api/schedulesApi';
@@ -109,8 +108,6 @@ const EMPTY_LEAVES: { userId: string; dates: string[]; leaveType: string }[] = [
 const CreateSchedulePage: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const theme = useTheme();
-  const isMobile = useMediaQuery(theme.breakpoints.down('md'));
   const { user: currentUser } = useAppSelector((state) => state.auth);
   const { notifySuccess, notifyError } = useSnackbar();
 
@@ -792,22 +789,7 @@ const CreateSchedulePage: React.FC = () => {
     <Box sx={{ width: '100%', p: { xs: 1, sm: 2, md: 3 } }}>
       <Stack spacing={2}>
         {/* Header */}
-        <Stack direction="row" alignItems="center" spacing={{ xs: 1, sm: 2 }} flexWrap="wrap">
-          <Button
-            startIcon={<ArrowBackIcon />}
-            onClick={() => navigate('/schedules')}
-            variant="outlined"
-            size="small"
-          >
-            Inapoi
-          </Button>
-          <Box sx={{ flex: 1, minWidth: 0 }}>
-            <Typography variant={isMobile ? 'h6' : 'h5'} noWrap>Creare Program de Lucru</Typography>
-            <Typography variant="caption" color="text.secondary" component="div">
-              Creeaza programul lunar pentru un user sau manager
-            </Typography>
-          </Box>
-        </Stack>
+        <GradientHeader title="Creare Program de Lucru" subtitle="Creeaza programul lunar pentru un user sau manager" icon={<EventNoteHeaderIcon />} />
 
         {/* Error Alert */}
         {error && (

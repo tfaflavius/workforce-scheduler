@@ -42,7 +42,6 @@ import {
   ListItemIcon,
 } from '@mui/material';
 import {
-  ArrowBack as ArrowBackIcon,
   Save as SaveIcon,
   ExpandMore as ExpandMoreIcon,
   ExpandLess as ExpandLessIcon,
@@ -54,7 +53,9 @@ import {
   DateRange as DateRangeIcon,
   PlaylistAdd as PlaylistAddIcon,
   Today as TodayIcon,
+  GroupAdd as GroupAddHeaderIcon,
 } from '@mui/icons-material';
+import { GradientHeader } from '../../components/common/GradientHeader';
 import { useNavigate } from 'react-router-dom';
 import { useCreateScheduleMutation, useUpdateScheduleMutation, useGetSchedulesQuery, useGetShiftTypesQuery, useGetWorkPositionsQuery } from '../../store/api/schedulesApi';
 import { useGetUsersQuery } from '../../store/api/users.api';
@@ -616,30 +617,20 @@ const BulkSchedulePage: React.FC = () => {
     <Box sx={{ width: '100%', p: { xs: 1, sm: 2, md: 3 } }}>
       <Stack spacing={2}>
         {/* Header */}
-        <Stack direction="row" alignItems="center" spacing={2} flexWrap="wrap">
-          <Button
-            startIcon={<ArrowBackIcon />}
-            onClick={() => navigate('/schedules')}
-            variant="outlined"
-            size="small"
-          >
-            Inapoi
-          </Button>
-          <Box sx={{ flex: 1 }}>
-            <Typography variant={isMobile ? 'h6' : 'h5'}>
-              Programare in Masa
-            </Typography>
-            <Typography variant="caption" color="text.secondary">
-              Editeaza programul pentru mai multi angajati simultan
-            </Typography>
-          </Box>
-        </Stack>
+        <GradientHeader title="Programare in Masa" subtitle="Editeaza programul pentru mai multi angajati simultan" icon={<GroupAddHeaderIcon />} />
 
         {/* Selectori - Luna si Tip Tura */}
         <Card>
           <CardContent sx={{ p: { xs: 1.5, sm: 2 } }}>
-            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems="center">
-              <FormControl size="small" sx={{ minWidth: { xs: 120, sm: 200 } }}>
+            <Box
+              sx={{
+                display: 'grid',
+                gridTemplateColumns: { xs: '1fr 1fr', md: '220px 170px 1fr auto' },
+                gap: { xs: 1.5, md: 2 },
+                alignItems: 'center',
+              }}
+            >
+              <FormControl size="small" fullWidth>
                 <InputLabel>Luna</InputLabel>
                 <Select
                   value={monthYear}
@@ -652,7 +643,7 @@ const BulkSchedulePage: React.FC = () => {
                 </Select>
               </FormControl>
 
-              <FormControl size="small" sx={{ minWidth: { xs: 100, sm: 150 } }}>
+              <FormControl size="small" fullWidth>
                 <InputLabel>Tip Tura</InputLabel>
                 <Select
                   value={shiftPattern}
@@ -664,15 +655,16 @@ const BulkSchedulePage: React.FC = () => {
                 </Select>
               </FormControl>
 
-              <Box sx={{ flex: 1 }} />
+              <Box sx={{ display: { xs: 'none', md: 'block' } }} />
 
               <Chip
                 icon={<GroupIcon />}
                 label={`${selectedUserIds.length} / ${eligibleUsers.length} selectati`}
                 color="primary"
                 variant="outlined"
+                sx={{ gridColumn: { xs: '1 / -1', md: 'auto' }, justifySelf: { xs: 'start', md: 'end' } }}
               />
-            </Stack>
+            </Box>
           </CardContent>
         </Card>
 

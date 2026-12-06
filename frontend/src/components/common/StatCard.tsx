@@ -58,6 +58,13 @@ export const StatCard: React.FC<StatCardProps> = React.memo(({
           ),
           touchAction: 'manipulation',
           WebkitTapHighlightColor: 'transparent',
+          // Cand cardul e ingust (ex: 4 pe rand langa meniul lateral pe iPad), ascundem
+          // iconita si strangem spatierea ca titlul si valoarea sa se vada intregi.
+          containerType: 'inline-size',
+          '@container (max-width: 230px)': {
+            '& .stat-card-icon': { display: 'none' },
+            '& .stat-card-content': { padding: '12px 14px' },
+          },
           '&:hover': onClick
             ? {
                 transform: 'translateY(-4px)',
@@ -119,7 +126,7 @@ export const StatCard: React.FC<StatCardProps> = React.memo(({
             background: alpha(color, 0.03),
           }}
         />
-        <CardContent sx={{ p: { xs: 1.5, sm: 2.5, md: 3 }, position: 'relative' }}>
+        <CardContent className="stat-card-content" sx={{ p: { xs: 1.5, sm: 2.5, md: 3 }, position: 'relative' }}>
           <Stack
             direction="row"
             alignItems="center"

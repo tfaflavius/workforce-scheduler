@@ -136,37 +136,37 @@ const UserProfilePage: React.FC = () => {
         <Stack spacing={3} sx={{ width: '100%' }}>
           {/* Profile Card */}
           <Card sx={{ width: '100%' }}>
-            <CardContent sx={{ p: { xs: 2.5, sm: 4 } }}>
+            <CardContent sx={{ p: { xs: 2.5, md: 4 } }}>
               {/* User Info Header */}
               <Stack
-                direction={{ xs: 'column', sm: 'row' }}
+                direction={{ xs: 'column', md: 'row' }}
                 spacing={3}
-                alignItems={{ xs: 'center', sm: 'flex-start' }}
+                alignItems={{ xs: 'center', md: 'flex-start' }}
                 sx={{ mb: 3 }}
               >
                 <Avatar
                   src={user.avatarUrl || undefined}
                   sx={{
-                    width: { xs: 80, sm: 100 },
-                    height: { xs: 80, sm: 100 },
-                    fontSize: { xs: '2rem', sm: '2.5rem' },
+                    width: { xs: 80, md: 100 },
+                    height: { xs: 80, md: 100 },
+                    fontSize: { xs: '2rem', md: '2.5rem' },
                     bgcolor: 'primary.main'
                   }}
                 >
                   {user.fullName.charAt(0).toUpperCase()}
                 </Avatar>
-                <Box sx={{ textAlign: { xs: 'center', sm: 'left' }, flex: 1 }}>
+                <Box sx={{ textAlign: { xs: 'center', md: 'left' }, flex: 1 }}>
                   <Typography
                     variant="h4"
                     gutterBottom
-                    sx={{ fontSize: { xs: '1.5rem', sm: '2rem' } }}
+                    sx={{ fontSize: { xs: '1.5rem', md: '2rem' }, lineHeight: 1.25, fontWeight: 800, overflowWrap: 'break-word' }}
                   >
                     {user.fullName}
                   </Typography>
                   <Stack
                     direction="row"
                     spacing={1}
-                    justifyContent={{ xs: 'center', sm: 'flex-start' }}
+                    justifyContent={{ xs: 'center', md: 'flex-start' }}
                     flexWrap="wrap"
                     gap={1}
                   >
@@ -186,8 +186,8 @@ const UserProfilePage: React.FC = () => {
               <Box
                 sx={{
                   display: 'grid',
-                  gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' },
-                  gap: { xs: 2.5, sm: 3 }
+                  gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' },
+                  gap: { xs: 2.5, md: 3 }
                 }}
               >
                 <Stack direction="row" spacing={2} alignItems="flex-start">
