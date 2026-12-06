@@ -640,22 +640,63 @@ export class ChatService {
     return this.getMessages(conversationId, requester);
   }
 
+  /**
+   * Cui ii trimitem notificare (push) pentru un mesaj nou.
+   * Inainte: daca omul avea DEJA o notificare de chat necitita pe acea conversatie, nu mai
+   * primea nimic - iar cine nu deschidea niciodata chatul nu mai primea push-uri deloc
+   * (bug raportat: mesaj in grupul Dispecerat fara niciun raspuns).
+   * Acum: fiecare mesaj trimite push, cu o pauza de 2 minute pe conversatie (ca sa nu
+   * vina 10 push-uri la 10 mesaje la rand). Notificarile vechi necitite ale aceleiasi
+   * conversatii se inlocuiesc cu cea noua (una singura in clopotel).
+   */
+  private async chatNotifyTargets(pairs: Array<[string, string]>): Promise<string[]> {
+    if (pairs.length === 0) return [];
+    const userIds = [...new Set(pairs.map(([u]) => u))];
+    const unread = await this.notificationRepo
+      .createQueryBuilder('n')
+      .select('n.id', 'id')
+      .addSelect('n.userId', 'userId')
+      .addSelect("n.data->>'conversationId'", 'cid')
+      // "recent" calculat in baza de date (fara diferente de fus orar intre server si DB)
+      .addSelect("n.createdAt > now() - interval '2 minutes'", 'recent')
+      .where('n.userId IN (:...userIds)', { userIds })
+      .andWhere('n.type = :type', { type: NotificationType.CHAT_MESSAGE })
+      .andWhere('n.isRead = false')
+      .getRawMany<{ id: string; userId: string; cid: string; recent: boolean }>();
+    const wanted = new Set(pairs.map(([u, c]) => `${u}:${c}`));
+    const throttled = new Set<string>();
+    const superseded: string[] = [];
+    for (const r of unread) {
+      const key = `${r.userId}:${r.cid}`;
+      if (!wanted.has(key)) continue;
+      if (r.recent === true || (r.recent as unknown) === 't') throttled.add(key);
+      else superseded.push(r.id);
+    }
+    const targets = pairs.filter(([u, c]) => !throttled.has(`${u}:${c}`)).map(([u]) => u);
+    // Notificarea veche (necitita) a conversatiei e inlocuita de cea noua
+    const replaceIds = superseded.filter((id) => {
+      const r = unread.find((x) => x.id === id)!;
+      return targets.includes(r.userId);
+    });
+    if (replaceIds.length) {
+      await this.notificationRepo
+        .createQueryBuilder()
+        .update(Notification)
+        .set({ isRead: true, readAt: () => 'CURRENT_TIMESTAMP' } as any)
+        .where('id IN (:...replaceIds)', { replaceIds })
+        .execute()
+        .catch((err) => this.logger.warn(`Inlocuire notificari chat esuata: ${err?.message}`));
+    }
+    return [...new Set(targets)];
+  }
+
   private async notify(conv: ChatConversation, author: User, text: string) {
     const ids = await this.recipientsOf(conv, author.id);
     // Semnal in timp real: conversatia se actualizeaza pe loc la toti (si pe celelalte
     // dispozitive ale autorului), chiar daca notificarea e "stransa" cu una necitita
     this.realtime?.emit([...ids, author.id], 'chat', { conversationId: conv.id });
     if (ids.length === 0) return;
-    const alreadyUnread = await this.notificationRepo
-      .createQueryBuilder('n')
-      .select('n.userId', 'userId')
-      .where('n.userId IN (:...ids)', { ids })
-      .andWhere('n.type = :type', { type: NotificationType.CHAT_MESSAGE })
-      .andWhere('n.isRead = false')
-      .andWhere("n.data->>'conversationId' = :cid", { cid: conv.id })
-      .getRawMany();
-    const skip = new Set(alreadyUnread.map((r) => r.userId));
-    const targets = ids.filter((id) => !skip.has(id));
+    const targets = await this.chatNotifyTargets(ids.map((id) => [id, conv.id]));
     if (targets.length === 0) return;
 
     let where = 'Mesaj privat';
@@ -712,16 +753,7 @@ export class ChatService {
     this.realtime?.emit([...ids, author.id], 'chat', {});
     if (ids.length === 0) return;
 
-    const alreadyUnread = await this.notificationRepo
-      .createQueryBuilder('n')
-      .select('n.userId', 'userId')
-      .addSelect("n.data->>'conversationId'", 'cid')
-      .where('n.userId IN (:...ids)', { ids })
-      .andWhere('n.type = :type', { type: NotificationType.CHAT_MESSAGE })
-      .andWhere('n.isRead = false')
-      .getRawMany();
-    const skip = new Set(alreadyUnread.map((r) => `${r.userId}:${r.cid}`));
-    const targetsToNotify = ids.filter((id) => !skip.has(`${id}:${recipient.get(id)}`));
+    const targetsToNotify = await this.chatNotifyTargets(ids.map((id) => [id, recipient.get(id)!]));
     if (targetsToNotify.length === 0) return;
 
     const name = new Map(depts.map((d) => [d.id, d.name]));
