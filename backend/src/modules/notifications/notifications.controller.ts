@@ -55,6 +55,35 @@ export class NotificationsController {
     return this.notificationsService.getUnreadCount(req.user.id);
   }
 
+  /** Cine are notificarile push pornite (manager: doar departamentele lui). */
+  @Get('admin/push-status')
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.MANAGER)
+  pushOverview(@Request() req) {
+    return this.notificationsService.pushOverview(req.user);
+  }
+
+  /** Jurnal livrare: trimisa pe telefon / citita, pe fiecare user. */
+  @Get('admin/delivery')
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.MANAGER)
+  deliveryLog(
+    @Request() req,
+    @Query('days') days?: string,
+    @Query('userId') userId?: string,
+    @Query('type') type?: string,
+    @Query('search') search?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.notificationsService.deliveryLog(req.user, {
+      days: Number(days) || undefined,
+      userId: userId || undefined,
+      type: type || undefined,
+      search: search || undefined,
+      limit: Number(limit) || undefined,
+    });
+  }
+
   @Get(':id')
   findOneById(@Param('id') id: string, @Request() req) {
     return this.notificationsService.findOneById(id, req.user.id);

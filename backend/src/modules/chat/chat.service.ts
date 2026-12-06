@@ -460,6 +460,14 @@ export class ChatService {
       }
     }
 
+    // "Vazut de X/Y" la mesajele proprii din grupuri (managerii si adminii il vad la toate)
+    const management = this.isAdmin(me) || me.role === UserRole.MANAGER;
+    const seenTargets = rows.filter((m) => m.userId === me.id || management);
+    const seenMap = await this.seenInfo(conv, seenTargets).catch((err) => {
+      this.logger.warn(`Vazut de: ${err?.message}`);
+      return new Map();
+    });
+
     return {
       otherReadAt,
       canWrite,
@@ -477,6 +485,12 @@ export class ChatService {
           message: m.message,
           createdAt: m.createdAt,
           ...(reactionMap.has(m.id) ? { reactions: reactionMap.get(m.id) } : {}),
+          ...(seenMap.has(m.id)
+            ? {
+                seenCount: seenMap.get(m.id)!.seen.length,
+                audienceCount: seenMap.get(m.id)!.seen.length + seenMap.get(m.id)!.notSeen.length,
+              }
+            : {}),
           ...(m.replyToId
             ? {
                 replyTo: replyMap.get(m.replyToId) || {
@@ -723,15 +737,18 @@ export class ChatService {
    * managerii care au departamentul alocat. Fiecare primeste notificarea pe grupul pe care
    * il deschide (al departamentului sau), cel mult una necitita pe grup.
    */
-  private async notifyDepartments(
-    author: User,
-    text: string,
-    targets: string[],
+  /**
+   * Cine vede un mesaj trimis catre departamentele `audience`: angajatii lor, managerul
+   * fiecarui departament si managerii care au departamentul alocat.
+   * userId -> conversatia (grupul) pe care o deschide omul.
+   */
+  private async audienceRecipients(
     audience: string[],
     convs: ChatConversation[],
-  ) {
+  ): Promise<Map<string, string>> {
     const convOf = new Map(convs.map((c) => [c.departmentId!, c.id]));
-    const recipient = new Map<string, string>(); // userId -> conversationId
+    const recipient = new Map<string, string>();
+    if (audience.length === 0) return recipient;
     const users = await this.userRepo.find({
       where: { departmentId: In(audience), isActive: true },
       select: ['id', 'departmentId'],
@@ -748,6 +765,117 @@ export class ChatService {
       const hit = (managerDeptScope(m) || []).find((d) => audience.includes(d));
       if (hit && !recipient.has(m.id)) recipient.set(m.id, convOf.get(hit)!);
     }
+    for (const [k, v] of recipient) if (!v) recipient.delete(k);
+    return recipient;
+  }
+
+  /**
+   * "Vazut de": pentru fiecare mesaj, cine trebuia sa-l vada si cine l-a vazut
+   * (a deschis grupul dupa ce a fost trimis mesajul).
+   */
+  private async seenInfo(
+    conv: ChatConversation,
+    msgs: ChatMessage[],
+  ): Promise<Map<string, { seen: Array<{ userId: string; at: Date }>; notSeen: string[] }>> {
+    const out = new Map<string, { seen: Array<{ userId: string; at: Date }>; notSeen: string[] }>();
+    if (msgs.length === 0 || conv.type === 'DIRECT') return out;
+    const audienceCache = new Map<string, Map<string, string>>();
+    const audOf = async (m: ChatMessage): Promise<Map<string, string>> => {
+      if (conv.type === 'ANNOUNCEMENTS') {
+        const key = 'ann';
+        if (!audienceCache.has(key)) {
+          const users = await this.userRepo.find({ where: { isActive: true }, select: ['id'] });
+          audienceCache.set(key, new Map(users.map((u) => [u.id, conv.id])));
+        }
+        return audienceCache.get(key)!;
+      }
+      // Mesajele vechi (fara audienta salvata) sunt ale grupului in care au fost scrise
+      let audience = m.audienceDeptIds?.length ? m.audienceDeptIds : null;
+      if (!audience) {
+        const own = await this.convRepo.findOne({ where: { id: m.conversationId } });
+        audience = own?.departmentId ? [own.departmentId] : [];
+      }
+      const key = [...audience].sort().join(',');
+      if (!audienceCache.has(key)) {
+        const convs = await this.ensureDepartmentConversations(audience);
+        audienceCache.set(key, await this.audienceRecipients(audience, convs));
+      }
+      return audienceCache.get(key)!;
+    };
+    const perMsg = new Map<string, Map<string, string>>();
+    for (const m of msgs) perMsg.set(m.id, await audOf(m));
+    const allUsers = new Set<string>();
+    const allConvs = new Set<string>();
+    for (const map of perMsg.values()) {
+      for (const [u, c] of map) {
+        allUsers.add(u);
+        allConvs.add(c);
+      }
+    }
+    const reads =
+      allUsers.size && allConvs.size
+        ? await this.readRepo.find({
+            where: { userId: In([...allUsers]), conversationId: In([...allConvs]) },
+          })
+        : [];
+    const readAt = new Map(reads.map((r) => [`${r.userId}:${r.conversationId}`, r.lastReadAt]));
+    for (const m of msgs) {
+      const seen: Array<{ userId: string; at: Date }> = [];
+      const notSeen: string[] = [];
+      for (const [u, c] of perMsg.get(m.id)!) {
+        if (u === m.userId) continue;
+        const at = readAt.get(`${u}:${c}`);
+        if (at && new Date(at).getTime() >= new Date(m.createdAt).getTime())
+          seen.push({ userId: u, at });
+        else notSeen.push(u);
+      }
+      out.set(m.id, { seen, notSeen });
+    }
+    return out;
+  }
+
+  /** Detaliile "Vazut de" pentru un mesaj (autorul, managerii si adminii). */
+  async messageSeen(messageId: string, conversationId: string, requester: Requester) {
+    const me = await this.loadMe(requester);
+    const conv = await this.getConversationOrFail(conversationId);
+    const { canRead } = await this.access(conv, me);
+    if (!canRead) throw new ForbiddenException('Nu ai acces la aceasta conversatie');
+    if (!(await this.visibleMessageId(conv, messageId))) {
+      throw new NotFoundException('Mesajul nu a fost gasit');
+    }
+    const msg = await this.msgRepo.findOne({ where: { id: messageId } });
+    if (!msg) throw new NotFoundException('Mesajul nu a fost gasit');
+    if (msg.userId !== me.id && !this.isAdmin(me) && me.role !== UserRole.MANAGER) {
+      throw new ForbiddenException('Doar autorul, managerii si adminii vad cine a citit');
+    }
+    const info = (await this.seenInfo(conv, [msg])).get(msg.id) || { seen: [], notSeen: [] };
+    const ids = [...info.seen.map((s) => s.userId), ...info.notSeen];
+    const users = ids.length
+      ? await this.userRepo.find({ where: { id: In(ids) }, relations: ['department'] })
+      : [];
+    const u = new Map(users.map((x) => [x.id, x]));
+    const person = (id: string) => ({
+      id,
+      name: u.get(id)?.fullName || 'Utilizator',
+      department: u.get(id)?.department?.name || null,
+    });
+    return {
+      seen: info.seen
+        .map((s) => ({ ...person(s.userId), at: s.at }))
+        .sort((a, b) => +new Date(a.at) - +new Date(b.at)),
+      notSeen: info.notSeen.map(person).sort((a, b) => a.name.localeCompare(b.name, 'ro')),
+    };
+  }
+
+  private async notifyDepartments(
+    author: User,
+    text: string,
+    targets: string[],
+    audience: string[],
+    convs: ChatConversation[],
+  ) {
+    const recipient = await this.audienceRecipients(audience, convs);
+    const depts = await this.deptRepo.find({ where: { id: In(audience) } });
     recipient.delete(author.id);
     const ids = [...recipient.keys()].filter((id) => !!recipient.get(id));
     this.realtime?.emit([...ids, author.id], 'chat', {});

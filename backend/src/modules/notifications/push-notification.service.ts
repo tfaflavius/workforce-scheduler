@@ -18,6 +18,9 @@ if (!VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY) {
   );
 }
 
+/** Rezultatul trimiterii unei notificari push catre un user. */
+export type PushResult = 'SENT' | 'NO_DEVICE' | 'FAILED' | 'DISABLED' | 'OFF';
+
 @Injectable()
 export class PushNotificationService {
   private readonly logger = new Logger(PushNotificationService.name);
@@ -87,10 +90,10 @@ export class PushNotificationService {
     body: string,
     data?: Record<string, any>,
     notificationType?: string,
-  ): Promise<void> {
+  ): Promise<PushResult> {
     if (!this.vapidConfigured) {
       this.logger.debug('Push notifications disabled — VAPID keys not configured');
-      return;
+      return 'OFF';
     }
 
     // If notification type provided, check push setting
@@ -106,7 +109,7 @@ export class PushNotificationService {
             this.logger.debug(
               `Push notification ${notificationType} suppressed for role ${user.role}`,
             );
-            return;
+            return 'DISABLED';
           }
         }
       } catch (error) {
@@ -120,7 +123,7 @@ export class PushNotificationService {
 
     if (subscriptions.length === 0) {
       this.logger.debug(`No push subscriptions found for user ${userId}`);
-      return;
+      return 'NO_DEVICE';
     }
 
     const payload = JSON.stringify({
@@ -133,6 +136,7 @@ export class PushNotificationService {
       timestamp: Date.now(),
     });
 
+    let delivered = 0;
     const sendPromises = subscriptions.map(async (sub) => {
       try {
         await webpush.sendNotification(
@@ -146,6 +150,14 @@ export class PushNotificationService {
           payload,
         );
         this.logger.debug(`Push notification sent to user ${userId}`);
+        delivered++;
+        // SQL direct: nu atingem updated_at (data abonarii)
+        await this.pushSubscriptionRepository
+          .query(
+            'UPDATE push_subscriptions SET last_success_at = now(), last_error = NULL WHERE id = $1',
+            [sub.id],
+          )
+          .catch(() => undefined);
       } catch (error: any) {
         if (error.statusCode === 410 || error.statusCode === 404) {
           // Subscription expired or invalid - remove it
@@ -153,11 +165,18 @@ export class PushNotificationService {
           this.logger.warn(`Removed expired push subscription for user ${userId}`);
         } else {
           this.logger.error(`Failed to send push notification: ${error.message}`);
+          await this.pushSubscriptionRepository
+            .query('UPDATE push_subscriptions SET last_error = $2 WHERE id = $1', [
+              sub.id,
+              String(error?.message || error).slice(0, 300),
+            ])
+            .catch(() => undefined);
         }
       }
     });
 
     await Promise.all(sendPromises);
+    return delivered > 0 ? 'SENT' : 'FAILED';
   }
 
   async sendToUsers(

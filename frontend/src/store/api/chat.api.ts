@@ -39,6 +39,14 @@ export interface ChatMessageItem {
   reactions?: ChatReactionSummary[];
   /** Mesajul la care se raspunde (citat deasupra) */
   replyTo?: { id: string; userName: string; text: string; deleted?: boolean };
+  /** Grupuri: cati au vazut mesajul (doar autorul / admin / manager primesc) */
+  seenCount?: number;
+  audienceCount?: number;
+}
+
+export interface ChatMessageSeen {
+  seen: Array<{ id: string; name: string; department: string | null; at: string }>;
+  notSeen: Array<{ id: string; name: string; department: string | null }>;
 }
 
 export interface ChatComposeInfo {
@@ -110,6 +118,10 @@ export const chatApi = createApi({
       }),
       invalidatesTags: (_r, _e, { id }) => [{ type: 'Messages', id }, 'Conversations'],
     }),
+    getChatMessageSeen: builder.query<ChatMessageSeen, { id: string; conversationId: string }>({
+      query: ({ id, conversationId }) => ({ url: `/messages/${id}/seen`, params: { conversationId } }),
+      keepUnusedDataFor: 0,
+    }),
     deleteChatMessage: builder.mutation<{ ok: boolean }, { id: string; conversationId: string }>({
       query: ({ id }) => ({ url: `/messages/${id}`, method: 'DELETE' }),
       invalidatesTags: (_r, _e, { conversationId }) => [{ type: 'Messages', id: conversationId }, 'Conversations'],
@@ -164,4 +176,5 @@ export const {
   useGetChatMessagesQuery,
   useSendChatMessageMutation,
   useDeleteChatMessageMutation,
+  useGetChatMessageSeenQuery,
 } = chatApi;

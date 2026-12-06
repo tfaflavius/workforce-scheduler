@@ -2,7 +2,9 @@ import { Injectable, Logger, NotFoundException, Optional } from '@nestjs/common'
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In } from 'typeorm';
 import { Notification, NotificationType } from './entities/notification.entity';
-import { User } from '../users/entities/user.entity';
+import { User, UserRole } from '../users/entities/user.entity';
+import { PushSubscription } from './entities/push-subscription.entity';
+import { managerDeptScope } from '../../common/utils/manager-scope';
 import { NotificationSettingCheckService } from './notification-setting-check.service';
 import { PushNotificationService } from './push-notification.service';
 import { CreateNotificationDto } from './dto/create-notification.dto';
@@ -98,7 +100,23 @@ export class NotificationsService {
     private pushNotificationService: PushNotificationService,
     private emailService: EmailService,
     @Optional() private readonly realtime?: RealtimeService,
+    @Optional()
+    @InjectRepository(PushSubscription)
+    private readonly pushSubRepo?: Repository<PushSubscription>,
   ) {}
+
+  /** Entitatea de salvat (notificarile fara push sunt marcate ca atare). */
+  private toEntity(dto: CreateNotificationDto) {
+    const { skipPush, skipEmail, ...rest } = dto as CreateNotificationDto & {
+      skipPush?: boolean;
+      skipEmail?: boolean;
+    };
+    void skipEmail;
+    return this.notificationRepository.create({
+      ...rest,
+      ...(skipPush ? { pushStatus: 'SKIPPED' } : {}),
+    } as Partial<Notification>);
+  }
 
   async create(createNotificationDto: CreateNotificationDto): Promise<Notification | null> {
     // Check if in-app notification is enabled for this user's role
@@ -131,7 +149,7 @@ export class NotificationsService {
       this.logger.warn(`Failed to check notification setting, proceeding: ${error}`);
     }
 
-    const notification = this.notificationRepository.create(createNotificationDto);
+    const notification = this.toEntity(createNotificationDto);
     const saved = await this.notificationRepository.save(notification);
     this.realtime?.emit([saved.userId], 'notification', { type: saved.type });
     this.logger.log(
@@ -185,7 +203,7 @@ export class NotificationsService {
       // Save in-app notifications
       let saved: Notification[] = [];
       if (filtered.length > 0) {
-        const entities = filtered.map((dto) => this.notificationRepository.create(dto));
+        const entities = filtered.map((dto) => this.toEntity(dto));
         saved = await this.notificationRepository.save(entities);
         this.realtime?.emit(
           saved.map((n) => n.userId),
@@ -227,7 +245,7 @@ export class NotificationsService {
     } catch (error) {
       // If check fails, proceed with sending all (safe fallback)
       this.logger.warn(`Failed to check notification settings, sending all: ${error}`);
-      const entities = notifications.map((dto) => this.notificationRepository.create(dto));
+      const entities = notifications.map((dto) => this.toEntity(dto));
       const saved = await this.notificationRepository.save(entities);
       this.logger.log(`Created ${saved.length} notifications`);
 
@@ -501,12 +519,125 @@ export class NotificationsService {
     const url = notificationId
       ? `/notification-redirect/${notificationId}`
       : NOTIFICATION_URL_MAP[dto.type] || '/notifications';
-    await this.pushNotificationService.sendToUser(
+    const result = await this.pushNotificationService.sendToUser(
       dto.userId,
       dto.title,
       dto.message,
       { ...dto.data, url },
       dto.type,
     );
+    // Retinem ce s-a intamplat cu push-ul (pentru pagina "Livrare notificari")
+    if (notificationId && result) {
+      await this.notificationRepository
+        .update({ id: notificationId }, { pushStatus: result, pushAt: new Date() })
+        .catch(() => undefined);
+    }
+  }
+
+  // ============== LIVRARE NOTIFICARI (admin / manager) ==============
+
+  /** Userii vizibili pentru cel care cere (managerul: doar departamentele lui). */
+  private async scopedUsers(requester: User): Promise<User[]> {
+    const scope = managerDeptScope(requester);
+    const qb = this.userRepository
+      .createQueryBuilder('u')
+      .leftJoinAndSelect('u.department', 'd')
+      .where('u.isActive = true')
+      .orderBy('u.fullName', 'ASC');
+    if (requester.role === UserRole.MANAGER && scope) {
+      if (scope.length === 0) return [];
+      qb.andWhere('u.departmentId IN (:...scope)', { scope });
+    }
+    return qb.getMany();
+  }
+
+  /** Cine are notificarile push pornite pe telefon / calculator. */
+  async pushOverview(requester: User) {
+    const users = await this.scopedUsers(requester);
+    const subs =
+      this.pushSubRepo && users.length
+        ? await this.pushSubRepo.find({ where: { userId: In(users.map((u) => u.id)) } })
+        : [];
+    const byUser = new Map<string, PushSubscription[]>();
+    for (const s of subs) {
+      if (!byUser.has(s.userId)) byUser.set(s.userId, []);
+      byUser.get(s.userId)!.push(s);
+    }
+    const max = (dates: Array<Date | null | undefined>) => {
+      const t = dates.filter(Boolean).map((d) => new Date(d as Date).getTime());
+      return t.length ? new Date(Math.max(...t)) : null;
+    };
+    const rows = users.map((u) => {
+      const list = byUser.get(u.id) || [];
+      return {
+        id: u.id,
+        name: u.fullName,
+        role: u.role,
+        department: u.department?.name || null,
+        devices: list.length,
+        lastSubscribedAt: max(list.map((s) => s.updatedAt)),
+        lastDeliveredAt: max(list.map((s) => s.lastSuccessAt)),
+        lastError: list.find((s) => s.lastError)?.lastError || null,
+      };
+    });
+    return {
+      total: rows.length,
+      withPush: rows.filter((r) => r.devices > 0).length,
+      users: rows,
+    };
+  }
+
+  /** Jurnalul notificarilor: cui, cand, daca a ajuns pe telefon si daca a fost citita. */
+  async deliveryLog(
+    requester: User,
+    q: { days?: number; userId?: string; type?: string; search?: string; limit?: number },
+  ) {
+    const users = await this.scopedUsers(requester);
+    const allowed = new Map(users.map((u) => [u.id, u]));
+    if (allowed.size === 0)
+      return { summary: { total: 0, pushed: 0, noDevice: 0, read: 0 }, rows: [] };
+    const days = Math.min(Math.max(Number(q.days) || 7, 1), 60);
+    const limit = Math.min(Math.max(Number(q.limit) || 300, 1), 1000);
+    const qb = this.notificationRepository
+      .createQueryBuilder('n')
+      .where('n.userId IN (:...ids)', {
+        ids: q.userId && allowed.has(q.userId) ? [q.userId] : [...allowed.keys()],
+      })
+      .andWhere(`n.createdAt > now() - (:days || ' days')::interval`, { days: String(days) })
+      .orderBy('n.createdAt', 'DESC');
+    if (q.type === 'CHAT') {
+      qb.andWhere('n.type IN (:...chat)', {
+        chat: [NotificationType.CHAT_MESSAGE, NotificationType.HOLIDAY_CHAT_MESSAGE],
+      });
+    } else if (q.type && q.type !== 'ALL') {
+      qb.andWhere('n.type = :type', { type: q.type });
+    }
+    if (q.search?.trim()) {
+      qb.andWhere('(n.title ILIKE :s OR n.message ILIKE :s)', { s: `%${q.search.trim()}%` });
+    }
+    const [list, total] = await qb.take(limit).getManyAndCount();
+    const countBy = async (extra: string) => qb.clone().andWhere(extra).getCount();
+    const [pushed, noDevice, read] = await Promise.all([
+      countBy("n.pushStatus = 'SENT'"),
+      countBy("n.pushStatus = 'NO_DEVICE'"),
+      countBy('n.isRead = true'),
+    ]);
+    return {
+      summary: { total, pushed, noDevice, read },
+      rows: list.map((n) => ({
+        id: n.id,
+        userId: n.userId,
+        userName: allowed.get(n.userId)?.fullName || 'Utilizator',
+        department: allowed.get(n.userId)?.department?.name || null,
+        type: n.type,
+        title: n.title,
+        message: n.message,
+        createdAt: n.createdAt,
+        pushStatus: n.pushStatus,
+        pushAt: n.pushAt,
+        isRead: n.isRead,
+        readAt: n.readAt,
+      })),
+    };
   }
 }

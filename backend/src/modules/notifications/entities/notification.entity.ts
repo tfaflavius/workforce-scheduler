@@ -114,6 +114,18 @@ export class Notification {
   @Column({ name: 'read_at', nullable: true })
   readAt: Date;
 
+  /**
+   * Ce s-a intamplat cu notificarea push pe telefon:
+   * SENT (livrata la cel putin un dispozitiv), NO_DEVICE (omul nu are push activat),
+   * FAILED (eroare), DISABLED (push oprit pentru acest tip/rol), OFF (push neconfigurat),
+   * SKIPPED (push trimis separat / fara push). null = necunoscut (notificari mai vechi).
+   */
+  @Column({ name: 'push_status', type: 'varchar', length: 20, nullable: true })
+  pushStatus: string | null;
+
+  @Column({ name: 'push_at', type: 'timestamptz', nullable: true })
+  pushAt: Date | null;
+
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
 }

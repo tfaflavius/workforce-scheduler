@@ -40,6 +40,7 @@ import {
   KeyboardArrowDown as DownIcon,
   Check as CheckIcon,
   AddReactionOutlined as AddReactionIcon,
+  VisibilityOutlined as SeenByIcon,
 } from '@mui/icons-material';
 import { FriendlyDialog, EmptyState } from '../../components/common';
 import { useSnackbar } from '../../contexts/SnackbarContext';
@@ -52,6 +53,7 @@ import {
   CHAT_REACTIONS,
   useGetChatUsersQuery,
   useStartDirectChatMutation,
+  useGetChatMessageSeenQuery,
   type ChatConversationSummary,
   type ChatMessageItem,
 } from '../../store/api/chat.api';
@@ -362,6 +364,7 @@ const ChatThread = ({
   const [highlightId, setHighlightId] = useState<string | null>(null);
   // Pe telefon: atingi un mesaj -> apar butoanele Raspunde / Sterge
   const [actionId, setActionId] = useState<string | null>(null);
+  const [seenFor, setSeenFor] = useState<string | null>(null);
   const [react] = useToggleChatReactionMutation();
   const haptic = (ms = 10) => {
     if (isTouch && 'vibrate' in navigator) navigator.vibrate(ms);
@@ -922,6 +925,41 @@ const ChatThread = ({
                         )}
                       </Stack>
                     )}
+                    {conv.type !== 'DIRECT' &&
+                      typeof m.audienceCount === 'number' &&
+                      m.audienceCount > 0 &&
+                      (mine || actionId === m.id) && (
+                        <Stack
+                          direction="row"
+                          justifyContent={mine ? 'flex-end' : 'flex-start'}
+                          sx={{ mt: 0.25, px: 0.5 }}
+                        >
+                          <Box
+                            component="button"
+                            type="button"
+                            onClick={(e: React.MouseEvent) => {
+                              e.stopPropagation();
+                              setSeenFor(m.id);
+                            }}
+                            sx={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 0.5,
+                              border: 0,
+                              bgcolor: 'transparent',
+                              p: 0.25,
+                              cursor: 'pointer',
+                              font: 'inherit',
+                              color: (m.seenCount || 0) > 0 ? 'primary.main' : 'text.secondary',
+                            }}
+                          >
+                            <SeenByIcon sx={{ fontSize: 14 }} />
+                            <Typography variant="caption" sx={{ fontSize: 11, fontWeight: 600 }}>
+                              Vazut de {m.seenCount || 0}/{m.audienceCount}
+                            </Typography>
+                          </Box>
+                        </Stack>
+                      )}
                     {m.id === myLastId && (
                       <Stack
                         direction="row"
@@ -942,6 +980,7 @@ const ChatThread = ({
             </Box>
           )}
         </Box>
+        {seenFor && <SeenDialog messageId={seenFor} conversationId={conv.id} onClose={() => setSeenFor(null)} />}
         {(!atBottom || newBelow > 0) && messages.length > 0 && (
           <Chip
             icon={<DownIcon />}
@@ -1229,6 +1268,88 @@ const ChatPage = () => {
         </List>
       </FriendlyDialog>
     </Box>
+  );
+};
+
+
+/** Cine a vazut / nu a vazut un mesaj de grup. */
+const SeenDialog = ({
+  messageId,
+  conversationId,
+  onClose,
+}: {
+  messageId: string;
+  conversationId: string;
+  onClose: () => void;
+}) => {
+  const { data, isLoading, isError } = useGetChatMessageSeenQuery({ id: messageId, conversationId });
+  const time = (iso: string) =>
+    new Date(iso).toLocaleString('ro-RO', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const Person = ({ name, sub, faded }: { name: string; sub: string; faded?: boolean }) => (
+    <Stack direction="row" spacing={1.25} alignItems="center" sx={{ py: 0.75, opacity: faded ? 0.75 : 1 }}>
+      <Avatar sx={{ width: 32, height: 32, fontSize: '0.75rem', fontWeight: 700, color: '#fff', background: nameGradient(name) }}>
+        {name
+          .split(/\s+/)
+          .filter(Boolean)
+          .slice(0, 2)
+          .map((w) => w[0]?.toUpperCase())
+          .join('')}
+      </Avatar>
+      <Box sx={{ minWidth: 0 }}>
+        <Typography variant="body2" fontWeight={600} noWrap>
+          {name}
+        </Typography>
+        <Typography variant="caption" color="text.secondary" noWrap component="div">
+          {sub}
+        </Typography>
+      </Box>
+    </Stack>
+  );
+  return (
+    <FriendlyDialog
+      open
+      onClose={onClose}
+      icon={<SeenByIcon />}
+      variant="primary"
+      title="Cine a vazut mesajul"
+      subtitle={data ? `${data.seen.length} din ${data.seen.length + data.notSeen.length} au deschis conversatia dupa mesaj` : undefined}
+      maxWidth="xs"
+      actions={<Button onClick={onClose}>Inchide</Button>}
+    >
+      {isLoading ? (
+        <Box sx={{ py: 3, textAlign: 'center' }}>
+          <CircularProgress size={24} />
+        </Box>
+      ) : isError || !data ? (
+        <Typography color="text.secondary">Nu am putut incarca lista.</Typography>
+      ) : (
+        <Box>
+          <Typography variant="overline" color="success.main" fontWeight={700}>
+            Au vazut ({data.seen.length})
+          </Typography>
+          {data.seen.length === 0 && (
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+              Nimeni inca.
+            </Typography>
+          )}
+          {data.seen.map((p) => (
+            <Person key={p.id} name={p.name} sub={[p.department, time(p.at)].filter(Boolean).join(' · ')} />
+          ))}
+          <Divider sx={{ my: 1 }} />
+          <Typography variant="overline" color="warning.main" fontWeight={700}>
+            Nu au vazut ({data.notSeen.length})
+          </Typography>
+          {data.notSeen.length === 0 && (
+            <Typography variant="body2" color="text.secondary">
+              Toti au vazut mesajul.
+            </Typography>
+          )}
+          {data.notSeen.map((p) => (
+            <Person key={p.id} name={p.name} sub={p.department || ''} faded />
+          ))}
+        </Box>
+      )}
+    </FriendlyDialog>
   );
 };
 

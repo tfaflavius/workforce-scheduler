@@ -57,6 +57,11 @@ export class ChatController {
     );
   }
 
+  @Get('messages/:id/seen')
+  seen(@Param('id') id: string, @Query('conversationId') conversationId: string, @Request() req) {
+    return this.service.messageSeen(id, conversationId, req.user);
+  }
+
   @Post('messages/:id/reactions')
   react(@Param('id') id: string, @Body() dto: ToggleReactionDto, @Request() req) {
     return this.service.toggleReaction(id, dto.conversationId, dto.emoji, req.user);

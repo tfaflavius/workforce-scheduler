@@ -38,6 +38,7 @@ const HandicapParkingPage = lazy(() => import('../pages/parking/HandicapParkingP
 const DomiciliuParkingPage = lazy(() => import('../pages/parking/DomiciliuParkingPage'));
 const DailyReportsPage = lazy(() => import('../pages/daily-reports/DailyReportsPage'));
 const AdminEditRequestsPage = lazy(() => import('../pages/parking/AdminEditRequestsPage'));
+const NotificationDeliveryPage = lazy(() => import('../pages/notifications/NotificationDeliveryPage'));
 const AdminTimeTrackingPage = lazy(() => import('../pages/time-tracking/AdminTimeTrackingPage'));
 const ProcesVerbalePage = lazy(() => import('../pages/departments/ProcesVerbalePage'));
 const ParcometrePage = lazy(() => import('../pages/departments/ParcometrePage'));
@@ -292,6 +293,15 @@ export const AppRoutes = () => {
           element={
             <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER', 'USER']} allowedDepartments={[ACHIZITII_DEPARTMENT_NAME]}>
               <SafePage><IncasariCheltuieliPage /></SafePage>
+            </ProtectedRoute>
+          }
+        />
+        {/* Livrare notificari - Admin, Manager */}
+        <Route
+          path="/admin/notificari"
+          element={
+            <ProtectedRoute allowedRoles={['MANAGER']}>
+              <SafePage><NotificationDeliveryPage /></SafePage>
             </ProtectedRoute>
           }
         />

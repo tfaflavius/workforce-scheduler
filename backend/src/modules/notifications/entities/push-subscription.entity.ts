@@ -38,4 +38,12 @@ export class PushSubscription {
 
   @UpdateDateColumn({ name: 'updated_at' })
   updatedAt: Date;
+
+  /** Ultima notificare push livrata cu succes pe acest dispozitiv */
+  @Column({ name: 'last_success_at', type: 'timestamptz', nullable: true })
+  lastSuccessAt: Date | null;
+
+  /** Ultima eroare la trimitere (daca a fost) */
+  @Column({ name: 'last_error', type: 'text', nullable: true })
+  lastError: string | null;
 }

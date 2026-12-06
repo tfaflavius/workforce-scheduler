@@ -101,6 +101,16 @@ export const notificationsApi = createApi({
   baseQuery: createAuthBaseQuery(),
   tagTypes: ['Notification', 'UnreadCount', 'PushStatus'],
   endpoints: (builder) => ({
+    // Livrare notificari (admin / manager)
+    getPushOverview: builder.query<PushOverview, void>({
+      query: () => '/notifications/admin/push-status',
+    }),
+    getDeliveryLog: builder.query<
+      DeliveryLog,
+      { days?: number; userId?: string; type?: string; search?: string }
+    >({
+      query: (params) => ({ url: '/notifications/admin/delivery', params }),
+    }),
     // Queries
     getNotifications: builder.query<Notification[], { unreadOnly?: boolean; limit?: number } | void>({
       query: (params) => ({
@@ -217,7 +227,44 @@ export const notificationsApi = createApi({
   }),
 });
 
+export interface PushOverviewUser {
+  id: string;
+  name: string;
+  role: string;
+  department: string | null;
+  devices: number;
+  lastSubscribedAt: string | null;
+  lastDeliveredAt: string | null;
+  lastError: string | null;
+}
+export interface PushOverview {
+  total: number;
+  withPush: number;
+  users: PushOverviewUser[];
+}
+export type PushDeliveryStatus = 'SENT' | 'NO_DEVICE' | 'FAILED' | 'DISABLED' | 'OFF' | 'SKIPPED' | null;
+export interface DeliveryRow {
+  id: string;
+  userId: string;
+  userName: string;
+  department: string | null;
+  type: string;
+  title: string;
+  message: string;
+  createdAt: string;
+  pushStatus: PushDeliveryStatus;
+  pushAt: string | null;
+  isRead: boolean;
+  readAt: string | null;
+}
+export interface DeliveryLog {
+  summary: { total: number; pushed: number; noDevice: number; read: number };
+  rows: DeliveryRow[];
+}
+
 export const {
+  useGetPushOverviewQuery,
+  useGetDeliveryLogQuery,
   useGetNotificationsQuery,
   useGetUnreadCountQuery,
   useGetNotificationByIdQuery,
