@@ -126,9 +126,7 @@ function basePeriods(
 }
 
 /** Perioadele implicite pentru un an, extinse peste weekendul care urmeaza sarbatorii. */
-export function defaultPeriods(
-  year: number,
-): Array<{
+export function defaultPeriods(year: number): Array<{
   key: HolidayPeriodKey;
   name: string;
   startDate: string;
@@ -558,18 +556,35 @@ export class HolidayPreferencesService {
     const ids = [...new Set(recipients.map((r) => r.id))].filter((id) => id !== author.id);
     if (ids.length === 0) return;
 
-    const alreadyUnread = await this.notificationRepo
+    // Ca la chatul principal: o notificare veche necitita NU mai blocheaza notificarile noi.
+    // Pauza de 2 minute pe grup (fara rafale); notificarea veche e inlocuita de cea noua.
+    const unread = await this.notificationRepo
       .createQueryBuilder('n')
-      .select('n.userId', 'userId')
+      .select('n.id', 'id')
+      .addSelect('n.userId', 'userId')
+      .addSelect("n.createdAt > now() - interval '2 minutes'", 'recent')
       .where('n.userId IN (:...ids)', { ids })
       .andWhere('n.type = :type', { type: NotificationType.HOLIDAY_CHAT_MESSAGE })
       .andWhere('n.isRead = false')
       .andWhere("n.data->>'periodId' = :periodId", { periodId: period.id })
       .andWhere("n.data->>'groupKey' = :groupKey", { groupKey: group.key })
-      .getRawMany();
-    const skip = new Set(alreadyUnread.map((r) => r.userId));
-    const targets = ids.filter((id) => !skip.has(id));
+      .getRawMany<{ id: string; userId: string; recent: boolean | string }>();
+    const isRecent = (r: { recent: boolean | string }) => r.recent === true || r.recent === 't';
+    const throttled = new Set(unread.filter(isRecent).map((r) => r.userId));
+    const targets = ids.filter((id) => !throttled.has(id));
     if (targets.length === 0) return;
+    const replaceIds = unread
+      .filter((r) => !isRecent(r) && targets.includes(r.userId))
+      .map((r) => r.id);
+    if (replaceIds.length) {
+      await this.notificationRepo
+        .createQueryBuilder()
+        .update(Notification)
+        .set({ isRead: true, readAt: () => 'CURRENT_TIMESTAMP' } as any)
+        .where('id IN (:...replaceIds)', { replaceIds })
+        .execute()
+        .catch(() => undefined);
+    }
 
     const preview = text.length > 120 ? `${text.slice(0, 117)}...` : text;
     await this.notificationsService.createMany(
